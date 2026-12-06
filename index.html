@@ -732,7 +732,7 @@ let lastTop10 = [];
 // --- 30-DAY RENEWAL ACTIVATION LOGIC (NAME + DESIGNATION + MOBILE -> GOOGLE SHEET + PROFILE) ---
 const RENEWAL_EXP_KEY = 'dn_renewal_exp_30d_v1';
 const RENEWAL_USER_KEY = 'dn_renewal_user_v1';
-const SHEET_WEBAPP_URL = 'PASTE_YOUR_EXEC_URL_HERE';
+const SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzW50txa07noTxvPOlnXWuaMZd2OMk2KHcnxl0MDsGxDiGgv_s4oFk-1PX2lzTZp7km/exec';
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 function prefillGateFromSaved() {
@@ -1017,21 +1017,12 @@ function calculatePlans() {
     const mult = sa / tableUnit;
     const highSaMo = getHighSaMonthlyRebate(sa, isRPLI);
 
-    // Separate mode table gross premium minus high-SA rebate and applicable mode rebate
-    const grossM = rateM * mult;
-    const monthly = Math.round(grossM - highSaMo);
-
-    const grossQ = rateQ * mult;
-    const qAfterHighSa = grossQ - (highSaMo * 3);
-    const quarterly = isRPLI ? Math.round(qAfterHighSa * 0.995) : Math.round(qAfterHighSa);
-
-    const grossH = rateH * mult;
-    const hAfterHighSa = grossH - (highSaMo * 6);
-    const halfYearly = Math.round(hAfterHighSa * 0.99);
-
-    const grossY = rateY * mult;
-    const yAfterHighSa = grossY - (highSaMo * 12);
-    const yearly = Math.round(yAfterHighSa * 0.98);
+    // Separate mode tables (Tables II, II-A, II-B, II-C & Table IX) already include mode rebates;
+    // subtract only the High Sum Assured Rebate (₹1 per ₹20,000 SA per month)
+    const monthly = Math.round((rateM * mult) - highSaMo);
+    const quarterly = Math.round((rateQ * mult) - (highSaMo * 3));
+    const halfYearly = Math.round((rateH * mult) - (highSaMo * 6));
+    const yearly = Math.round((rateY * mult) - (highSaMo * 12));
 
     const modePrem = { monthly, quarterly, halfYearly, yearly }[mode];
     const diff = Math.abs(modePrem - approx);
