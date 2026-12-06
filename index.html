@@ -535,25 +535,30 @@
 </head>
 <body>
 
-<!-- ACTIVATION GATE (30-DAY OFFLINE CHALLENGE-RESPONSE) -->
+<!-- ONE-TIME ACTIVATION GATE (FULL NAME + DESIGNATION / OFFICE + MOBILE -> PROFILE + GOOGLE SHEET + INSTANT UNLOCK) -->
 <div id="activationGate">
   <div class="gate-card">
     <h2>DakNiyam App Activation</h2>
-    <p>Monthly offline activation required. Visit DakNiyam site with the 3-digit Request Code below to get your Activation Code.</p>
-
-    <div class="req-code-box">
-      <small>YOUR 3-DIGIT REQUEST CODE</small>
-      <div id="gateReqCode" class="req-code-val">---</div>
-    </div>
-
-    <a class="btn-site" href="https://dakniyam.blogspot.com/p/app-activation.html" target="_blank">
-      Get Activation Code from DakNiyam ↗
-    </a>
+    <p>Enter your details once to activate the app, save to your profile, and log registration.</p>
 
     <div id="gateErr" class="err-box"></div>
 
-    <input type="number" id="gateActInput" class="act-input" placeholder="000" min="100" max="999" />
-    <button class="btn-primary" onclick="verifyActivation()">Unlock App (30 Days)</button>
+    <div class="field" style="text-align:left;">
+      <label for="gateNameInput">Full Name</label>
+      <input type="text" id="gateNameInput" placeholder="e.g., Prajesh A N" />
+    </div>
+
+    <div class="field" style="text-align:left;">
+      <label for="gateDesigInput">Designation / Office</label>
+      <input type="text" id="gateDesigInput" placeholder="e.g., Trainer, Calicut Division" />
+    </div>
+
+    <div class="field" style="text-align:left;">
+      <label for="gatePhoneInput">Mobile Number</label>
+      <input type="tel" id="gatePhoneInput" placeholder="e.g., 9048079733" />
+    </div>
+
+    <button type="button" id="gateSubmitBtn" class="btn-primary" onclick="submitOneTimeActivation()">Submit &amp; Activate App</button>
   </div>
 </div>
 
@@ -724,56 +729,72 @@ let currentScheme = 'PLI';
 let selectedPlan = null;
 let lastTop10 = [];
 
-// --- OFFLINE 30-DAY ACTIVATION LOGIC ---
-const ACT_EXP_KEY = 'dn_act_expiry';
-const REQ_CODE_KEY = 'dn_req_code';
-
-function getOrCreateReqCode() {
-  let code = parseInt(localStorage.getItem(REQ_CODE_KEY), 10);
-  if (isNaN(code) || code < 100 || code > 999) {
-    code = Math.floor(100 + Math.random() * 900);
-    localStorage.setItem(REQ_CODE_KEY, String(code));
-  }
-  return code;
-}
+// --- ONE-TIME ACTIVATION LOGIC (NAME + MOBILE -> GOOGLE SHEET -> INSTANT UNLOCK) ---
+const ONETIME_ACT_KEY = 'dn_onetime_activated_v1';
+const ONETIME_USER_KEY = 'dn_onetime_user_v1';
+const SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzW50txa07noTxvPOlnXWuaMZd2OMk2KHcnxl0MDsGxDiGgv_s4oFk-1PX2lzTZp7km/exec';
 
 function checkActivation() {
-  const exp = parseInt(localStorage.getItem(ACT_EXP_KEY) || '0', 10);
-  const now = Date.now();
   const gate = document.getElementById('activationGate');
   const status = document.getElementById('activationStatus');
+  const isActivated = localStorage.getItem(ONETIME_ACT_KEY) === 'true';
 
-  if (now < exp) {
+  if (isActivated) {
     gate.classList.remove('open');
-    const daysLeft = Math.ceil((exp - now) / (1000 * 60 * 60 * 24));
-    status.textContent = `App Active (${daysLeft} day${daysLeft > 1 ? 's' : ''} remaining) • Offline Ready`;
+    status.textContent = 'App Activated (One-Time) • Offline Ready';
   } else {
-    const reqCode = getOrCreateReqCode();
-    document.getElementById('gateReqCode').textContent = reqCode;
     gate.classList.add('open');
   }
 }
 
-function verifyActivation() {
-  const reqVal = getOrCreateReqCode();
-  const entered = parseInt(document.getElementById('gateActInput').value.trim(), 10);
+function sendActivationToSheet(name, desig, phone) {
+  if (!SHEET_WEBAPP_URL || !SHEET_WEBAPP_URL.startsWith('https://')) return;
+  const params = new URLSearchParams({
+    name: name,
+    designation: desig,
+    contact: phone,
+    source: 'PWA_OneTime'
+  });
+  const url = SHEET_WEBAPP_URL + '?' + params.toString();
+  try {
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon(url);
+    }
+  } catch (e) {}
+  const ping = new Image();
+  ping.src = url;
+}
+
+function submitOneTimeActivation() {
+  const name = document.getElementById('gateNameInput').value.trim();
+  const desig = document.getElementById('gateDesigInput').value.trim();
+  const phone = document.getElementById('gatePhoneInput').value.trim();
   const err = document.getElementById('gateErr');
   err.style.display = 'none';
 
-  // Exact matching offline formula with Blogger activation page
-  const expected = ((reqVal * 7 + 319) % 900) + 100;
-
-  if (entered === expected) {
-    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-    localStorage.setItem(ACT_EXP_KEY, String(Date.now() + thirtyDaysMs));
-    // Generate a fresh request code for the next cycle after 30 days
-    localStorage.removeItem(REQ_CODE_KEY);
-    document.getElementById('gateActInput').value = '';
-    checkActivation();
-  } else {
-    err.textContent = 'Invalid Activation Code. Please check the 3-digit code from DakNiyam site.';
+  if (!name) {
+    err.textContent = 'Please enter your Full Name.';
     err.style.display = 'block';
+    return;
   }
+  if (!desig) {
+    err.textContent = 'Please enter your Designation / Office.';
+    err.style.display = 'block';
+    return;
+  }
+  const cleanPhone = phone.replace(/[^0-9+]/g, '');
+  if (cleanPhone.length < 10) {
+    err.textContent = 'Please enter a valid Mobile Number.';
+    err.style.display = 'block';
+    return;
+  }
+
+  // Save directly into My Profile so it appears on quotes & inside My Profile modal
+  localStorage.setItem(PROFILE_KEY, JSON.stringify({ name, desig, phone }));
+  localStorage.setItem(ONETIME_ACT_KEY, 'true');
+  localStorage.setItem(ONETIME_USER_KEY, JSON.stringify({ name, desig, phone }));
+  sendActivationToSheet(name, desig, phone);
+  checkActivation();
 }
 
 // --- AGENT PROFILE (ONE-TIME EDITABLE) ---
