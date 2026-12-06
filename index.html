@@ -694,7 +694,7 @@
 
     <div class="field">
       <label for="profName">Full Name</label>
-      <input type="text" id="profName" placeholder="e.g., Prajesh A N" />
+      <input type="text" id="profName" placeholder="e.g., Name" />
     </div>
     <div class="field">
       <label for="profDesig">Designation / Office</label>
@@ -702,7 +702,7 @@
     </div>
     <div class="field">
       <label for="profPhone">Mobile Number</label>
-      <input type="tel" id="profPhone" placeholder="e.g., 9048079733" />
+      <input type="tel" id="profPhone" placeholder="e.g., 904xxxxxxx" />
     </div>
 
     <button class="btn-primary" onclick="saveProfile()">Save Details</button>
@@ -800,9 +800,9 @@ function submitOneTimeActivation() {
 // --- AGENT PROFILE (ONE-TIME EDITABLE) ---
 const PROFILE_KEY = 'dn_agent_profile';
 const DEFAULT_PROFILE = {
-  name: 'Prajesh A N',
+  name: 'Name',
   desig: 'Trainer, Calicut Division',
-  phone: '9048079733'
+  phone: '904xxxxxxx'
 };
 
 function getProfile() {
