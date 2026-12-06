@@ -539,7 +539,7 @@
 <div id="activationGate">
   <div class="gate-card">
     <h2>DakNiyam App Activation</h2>
-    <p>Enter your details once to activate the app, save to your profile, and log registration.</p>
+    <p>Enter your Name, Designation / Office, and Mobile Number to activate for 30 days and update your usage log.</p>
 
     <div id="gateErr" class="err-box"></div>
 
@@ -729,20 +729,42 @@ let currentScheme = 'PLI';
 let selectedPlan = null;
 let lastTop10 = [];
 
-// --- ONE-TIME ACTIVATION LOGIC (NAME + MOBILE -> GOOGLE SHEET -> INSTANT UNLOCK) ---
-const ONETIME_ACT_KEY = 'dn_onetime_activated_v1';
-const ONETIME_USER_KEY = 'dn_onetime_user_v1';
+// --- 30-DAY RENEWAL ACTIVATION LOGIC (NAME + DESIGNATION + MOBILE -> GOOGLE SHEET + PROFILE) ---
+const RENEWAL_EXP_KEY = 'dn_renewal_exp_30d_v1';
+const RENEWAL_USER_KEY = 'dn_renewal_user_v1';
 const SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzW50txa07noTxvPOlnXWuaMZd2OMk2KHcnxl0MDsGxDiGgv_s4oFk-1PX2lzTZp7km/exec';
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+function prefillGateFromSaved() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(RENEWAL_USER_KEY)) || JSON.parse(localStorage.getItem(PROFILE_KEY));
+    if (saved) {
+      if (saved.name && document.getElementById('gateNameInput')) {
+        document.getElementById('gateNameInput').value = saved.name;
+      }
+      if ((saved.desig || saved.designation) && document.getElementById('gateDesigInput')) {
+        document.getElementById('gateDesigInput').value = saved.desig || saved.designation;
+      }
+      if ((saved.phone || saved.contact) && document.getElementById('gatePhoneInput')) {
+        document.getElementById('gatePhoneInput').value = saved.phone || saved.contact;
+      }
+    }
+  } catch (e) {}
+}
 
 function checkActivation() {
   const gate = document.getElementById('activationGate');
   const status = document.getElementById('activationStatus');
-  const isActivated = localStorage.getItem(ONETIME_ACT_KEY) === 'true';
+  const exp = parseInt(localStorage.getItem(RENEWAL_EXP_KEY) || '0', 10);
+  const now = Date.now();
 
-  if (isActivated) {
+  if (exp > now) {
     gate.classList.remove('open');
-    status.textContent = 'App Activated (One-Time) • Offline Ready';
+    if (status) {
+      status.textContent = 'App Activated (One-Time) • Offline Ready';
+    }
   } else {
+    prefillGateFromSaved();
     gate.classList.add('open');
   }
 }
@@ -753,7 +775,7 @@ function sendActivationToSheet(name, desig, phone) {
     name: name,
     designation: desig,
     contact: phone,
-    source: 'PWA_OneTime'
+    source: 'PWA_30Day_CheckIn'
   });
   const url = SHEET_WEBAPP_URL + '?' + params.toString();
   try {
@@ -789,10 +811,9 @@ function submitOneTimeActivation() {
     return;
   }
 
-  // Save directly into My Profile so it appears on quotes & inside My Profile modal
   localStorage.setItem(PROFILE_KEY, JSON.stringify({ name, desig, phone }));
-  localStorage.setItem(ONETIME_ACT_KEY, 'true');
-  localStorage.setItem(ONETIME_USER_KEY, JSON.stringify({ name, desig, phone }));
+  localStorage.setItem(RENEWAL_EXP_KEY, String(Date.now() + THIRTY_DAYS_MS));
+  localStorage.setItem(RENEWAL_USER_KEY, JSON.stringify({ name, desig, phone }));
   sendActivationToSheet(name, desig, phone);
   checkActivation();
 }
